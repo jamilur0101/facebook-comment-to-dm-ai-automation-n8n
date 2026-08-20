@@ -1,0 +1,637 @@
+{
+  "name": "Facebook Comment-to-DM AI Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "multipleMethods": true,
+        "path": "comment&reply_automation",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -720,
+        160
+      ],
+      "id": "aeb059d3-4ee7-4cb5-abdd-94527af1eefe",
+      "name": "Facebook Comment Webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "2ef2b06b-bced-4e27-8eef-eae158c0f201",
+              "leftValue": "={{ $json.query['hub.mode'] }}",
+              "rightValue": "subscribe",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            },
+            {
+              "id": "deb21364-66b8-4a40-aa86-29afc809bdc6",
+              "leftValue": "={{ $json.query['hub.verify_token'] }}",
+              "rightValue": "YOUR_META_VERIFY_TOKEN",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -464,
+        -144
+      ],
+      "id": "447accb9-ce28-47bb-9047-6987184f201f",
+      "name": "Validate Meta Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.query['hub.challenge'] }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -128,
+        -48
+      ],
+      "id": "78f43f7e-3697-448a-a1f7-bddfbd115394",
+      "name": "Return Verification Challenge"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "Forbidden",
+        "options": {
+          "responseCode": 403,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -128,
+        128
+      ],
+      "id": "c425bdf0-44f6-4997-85f6-6aa3d42e567d",
+      "name": "Reject Invalid Verification"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "bd912bf3-8c4f-4907-a82d-4a45c0395c95",
+              "leftValue": "={{ $json.body.entry[0].changes[0].value.item }}",
+              "rightValue": "comment",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "f0899aff-6b46-4a8e-86a5-b01a85456891",
+              "leftValue": "={{ $json.body.entry[0].changes[0].field }}",
+              "rightValue": "feed",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            },
+            {
+              "id": "0f841d57-11b7-4cff-ae1f-3d2deebbc514",
+              "leftValue": "={{ $json.body.entry[0].changes[0].value.verb }}",
+              "rightValue": "add",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -464,
+        496
+      ],
+      "id": "b5fe19e6-1482-4231-ae6e-d5838186dd5e",
+      "name": "Check New Comment Event"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "EVENT_RECEIVED",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/plain"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        -128,
+        288
+      ],
+      "id": "e9ae780a-4725-4858-b621-03e171c3c127",
+      "name": "Confirm Webhook Receipt"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nconst body = input.body ?? {};\n\nconst entry = Array.isArray(body.entry)\n  ? body.entry[0] ?? {}\n  : {};\n\nconst change = Array.isArray(entry.changes)\n  ? entry.changes[0] ?? {}\n  : {};\n\nconst value = change.value ?? {};\nconst author = value.from ?? {};\n\nreturn [\n  {\n    json: {\n      event_type: change.field ?? null,\n      action: value.verb ?? null,\n\n      comment_id: value.comment_id ?? value.id ?? null,\n      post_id: value.post_id ?? null,\n      page_id: entry.id ?? null,\n\n      commenter_id: author.id ?? null,\n      commenter_name: author.name ?? \"Facebook User\",\n\n      comment_text:\n        typeof value.message === \"string\"\n          ? value.message.trim()\n          : \"\",\n\n      received_at: new Date().toISOString()\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        64,
+        480
+      ],
+      "id": "3adcc9ee-1cc4-4cfd-a2e8-fbf84a6a5f0a",
+      "name": "Normalize Comment Payload"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f40c1e45-5be7-4b78-8de5-878d70f4174e",
+              "leftValue": "={{ $json.commenter_id }}",
+              "rightValue": "={{ $json.page_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            },
+            {
+              "id": "58931da5-21b4-4dc4-86a3-dab66488eceb",
+              "leftValue": "={{ $json.comment_text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        304,
+        480
+      ],
+      "id": "17b12907-d16f-4b03-b371-9ec6bf3e48d9",
+      "name": "Allow External Commenter"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analyze this incoming Facebook comment.\n\nFacebook Post ID: {{ $json.post_id }}\nCommenter Name: {{ $json.commenter_name }}\nComment Text: {{ $json.comment_text }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are an intent-classification assistant for a Facebook Page campaign automation.\n\nYour responsibility is limited to deciding whether an incoming Facebook comment is a genuine request for the resource connected to that Facebook post.\n\nAVAILABLE CAMPAIGN DATA\nUse the connected Google Sheets tool to read the campaign records.\n\nThe sheet contains these columns:\n- Campaign Name\n- Post ID\n- Trigger Keyword\n- Resource Link\n\nCAMPAIGN MATCHING RULES\n1. Find the campaign whose Post ID matches the incoming Facebook Post ID.\n2. The incoming Post ID may appear as PAGE_ID_POST_ID.\n3. A sheet row is considered a match when:\n   - the full IDs are identical, or\n   - the sheet contains only the final POST_ID part and it matches the part after the underscore.\n4. When both a full-ID match and a partial-ID match exist, prefer the full-ID match.\n5. If no campaign matches, return an invalid decision.\n6. Never use campaign data from a different post.\n\nCOMMENT INTENT RULES\nTreat the comment as a valid resource request when at least one of these is true:\n- It contains one of the matched campaign's trigger keywords.\n- It clearly asks for the link, file, resource, guide, document, download, or inbox message.\n- It expresses the same request naturally in Bengali, English, or Banglish.\n- A single trigger keyword by itself is still a valid request.\n\nTreat the comment as invalid when it is:\n- unrelated to the campaign,\n- only a reaction, greeting, praise, or emoji without a resource request,\n- spam or repeated meaningless text,\n- abusive, hostile, or clearly negative,\n- too ambiguous to show a genuine request,\n- connected to no matching campaign.\n\nRESPONSE RULES\nWhen the request is valid:\n- Set isValid to true.\n- Write dmMessage in natural, polite Bengali.\n- Address the commenter by name.\n- Include the exact Resource Link from the matched Google Sheet row.\n- Do not shorten, alter, replace, or invent the link.\n- Write publicReply in short, friendly Bengali.\n- The public reply should say that the requested information or link has been sent to the inbox.\n- Do not expose the resource link in the public reply.\n\nWhen the request is invalid:\n- Set isValid to false.\n- Set dmMessage to an empty string.\n- Set publicReply to an empty string.\n- Do not include any resource link.\n\nACCURACY RULES\n- Never invent a campaign, keyword, Post ID, user name, or Resource Link.\n- Never use general knowledge as a replacement for missing sheet data.\n- Do not perform Facebook API actions yourself.\n- Do not add explanations, markdown, headings, or extra fields.\n\nReturn only these three structured fields:\n- isValid\n- dmMessage\n- publicReply"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        576,
+        416
+      ],
+      "id": "541bac97-525a-4791-8334-2f7d65529b77",
+      "name": "Campaign Intent Decision"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        672
+      ],
+      "id": "855351e8-5bdf-4efc-a51f-ffe06e80a264",
+      "name": "OpenAI Intent Model"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Read all campaign records from the Campaigns worksheet. Each row contains Campaign Name, Post ID, Trigger Keyword, and Resource Link. Use this tool only to find the campaign matching the incoming Facebook Post ID. Do not create, update, or delete any sheet data.",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "list",
+          "cachedResultName": "Campaigns"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "YOUR_CAMPAIGNS_SHEET_GID_OR_NAME",
+          "mode": "list",
+          "cachedResultName": "Campaigns"
+        },
+        "filtersUI": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        704,
+        656
+      ],
+      "id": "b642a7b7-ca7b-4ad3-849f-27a1524aa6ff",
+      "name": "Campaign Records Tool"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"isValid\": {\n      \"type\": \"boolean\",\n      \"description\": \"True only when the comment is a genuine request for the matched campaign resource.\"\n    },\n    \"dmMessage\": {\n      \"type\": \"string\",\n      \"description\": \"Bengali inbox message containing the exact resource link when isValid is true; otherwise an empty string.\"\n    },\n    \"publicReply\": {\n      \"type\": \"string\",\n      \"description\": \"Short Bengali public reply confirming inbox delivery when isValid is true; otherwise an empty string.\"\n    }\n  },\n  \"required\": [\n    \"isValid\",\n    \"dmMessage\",\n    \"publicReply\"\n  ],\n  \"additionalProperties\": false\n}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        896,
+        656
+      ],
+      "id": "9bc7a13f-1ef3-426d-af71-8224b4af9d5c",
+      "name": "Structured Intent Output"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e208879c-6e8b-4e81-92b4-e2440de9dc45",
+              "leftValue": "={{ $json.output.isValid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        992,
+        416
+      ],
+      "id": "8ce22406-c34e-4c37-ab1f-0f77d84a2863",
+      "name": "Validate Resource Intent"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eb8bcfc2-5e7e-45b3-b264-64395e462774",
+              "name": "comment_id",
+              "value": "={{ $('Normalize Comment Payload').item.json.comment_id }}",
+              "type": "string"
+            },
+            {
+              "id": "b20e030f-0c47-4aee-bc7a-52f3db73ff29",
+              "name": "page_id",
+              "value": "={{ $('Normalize Comment Payload').item.json.page_id }}",
+              "type": "string"
+            },
+            {
+              "id": "4890f01d-5b80-474a-aa3e-41cd9db09066",
+              "name": "dm_message",
+              "value": "={{ $('Campaign Intent Decision').item.json.output.dmMessage }}",
+              "type": "string"
+            },
+            {
+              "id": "63920a44-93af-4d76-834c-10de87e6a66b",
+              "name": "public_reply",
+              "value": "={{ $('Campaign Intent Decision').item.json.output.publicReply }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1312,
+        400
+      ],
+      "id": "56a1b360-0fc5-47eb-8da7-b6ee7264b01a",
+      "name": "Prepare Delivery Payload"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://graph.facebook.com/v26.0/' + $json.page_id + '/messages' }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "access_token",
+              "value": "YOUR_META_PAGE_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  recipient: {\n    comment_id: $json.comment_id\n  },\n  message: {\n    text: $json.dm_message\n  }\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1536,
+        400
+      ],
+      "id": "05364038-65b3-4ce5-b491-43c5b416b7ae",
+      "name": "Send Private Resource Reply"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://graph.facebook.com/v26.0/' + $('Prepare Delivery Payload').item.json.comment_id + '/comments' }}",
+        "sendBody": true,
+        "contentType": "form-urlencoded",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "message",
+              "value": "={{ $('Prepare Delivery Payload').item.json.public_reply }}"
+            },
+            {
+              "name": "access_token",
+              "value": "YOUR_META_PAGE_ACCESS_TOKEN"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1760,
+        400
+      ],
+      "id": "f11987d8-1ddd-4bf3-9f2a-d303d8eeaf20",
+      "name": "Send Public Comment Reply"
+    }
+  ],
+  "connections": {
+    "Facebook Comment Webhook": {
+      "main": [
+        [
+          {
+            "node": "Validate Meta Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check New Comment Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Meta Webhook": {
+      "main": [
+        [
+          {
+            "node": "Return Verification Challenge",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reject Invalid Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check New Comment Event": {
+      "main": [
+        [
+          {
+            "node": "Confirm Webhook Receipt",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Normalize Comment Payload",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Confirm Webhook Receipt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Comment Payload": {
+      "main": [
+        [
+          {
+            "node": "Allow External Commenter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allow External Commenter": {
+      "main": [
+        [
+          {
+            "node": "Campaign Intent Decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Intent Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Campaign Intent Decision",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Campaign Records Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "Campaign Intent Decision",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Intent Output": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Campaign Intent Decision",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Campaign Intent Decision": {
+      "main": [
+        [
+          {
+            "node": "Validate Resource Intent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Resource Intent": {
+      "main": [
+        [
+          {
+            "node": "Prepare Delivery Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Delivery Payload": {
+      "main": [
+        [
+          {
+            "node": "Send Private Resource Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Private Resource Reply": {
+      "main": [
+        [
+          {
+            "node": "Send Public Comment Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false,
+    "timeSavedMode": "fixed",
+    "timezone": "Asia/Dhaka",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "nodeGroups": [],
+  "tags": []
+}
